@@ -1,0 +1,490 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Post Found Item - ReClaim{% endblock %}
+
+{% block content %}
+
+<main class="main">
+  <section class="page-title">
+    <div class="container">
+      <h1>Post Found Item</h1>
+      <nav>
+        <ol class="breadcrumbs">
+          <li><a href="{% url 'index' %}">Home</a></li>
+          <li>Post Found Item</li>
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <div class="card post-item-card">
+            <div class="card-body">
+              <div class="text-center mb-4 post-item-header">
+                <h2>Found Something? Let's Help Return It!</h2>
+                <p>Upload an image and our AI will automatically identify the item</p>
+              </div>
+
+              <!-- Image Upload First -->
+              <div class="mb-4">
+                <label class="form-label form-label-bold">
+                  Upload Image * <span class="badge bg-primary">AI Powered</span>
+                </label>
+                <p class="form-text">
+                  <strong class="text-success">✨ Smart Recognition:</strong> 
+                  Upload a clear photo - our AI will automatically detect and describe the item, 
+                  including ID cards with privacy protection.
+                </p>
+                <div class="file-upload-wrapper">
+                  <input type="file" id="imageUpload" accept="image/*" required>
+                  <label for="imageUpload" class="file-upload-label">
+                    <i class="bi bi-cloud-upload"></i>
+                    <span>Click to upload or drag and drop</span>
+                  </label>
+                </div>
+                <div class="image-preview-container" id="imagePreviewContainer"></div>
+                
+                <!-- AI Analysis Status -->
+                <div id="aiStatus" class="mt-3"></div>
+              </div>
+
+              <!-- FORM STARTS HERE -->
+              <form method="post" enctype="multipart/form-data" id="postItemForm">
+                {% csrf_token %}
+
+                <!-- Hidden file inputs for actual upload -->
+                <input type="file" name="image1" id="image1Input" style="display: none;">
+                <input type="file" name="image2" id="image2Input" style="display: none;">
+                <input type="file" name="image3" id="image3Input" style="display: none;">
+
+                <!-- Hidden fields for ID Documents (OCR data) -->
+                <input type="hidden" name="full_name" id="full_name">
+                <input type="hidden" name="full_id_number" id="full_id_number">
+                <input type="hidden" name="date_of_birth" id="date_of_birth">
+                <input type="hidden" name="first_initial" id="first_initial_hidden">
+                <input type="hidden" name="last_initial" id="last_initial_hidden">
+
+                <!-- Item Category (Auto-detected) -->
+                <div class="mb-4">
+                  <label class="form-label form-label-bold">
+                    Item Category * 
+                    <span class="badge bg-info text-white" id="aiDetectedBadge" style="display: none;">
+                      <i class="bi bi-robot"></i> AI Detected
+                    </span>
+                  </label>
+                  <select name="category" class="form-select form-input" id="itemCategory" required>
+                    <option value="">Analyzing image...</option>
+                    {% for category in categories %}
+                      <option value="{{ category.id }}">{{ category.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <small class="text-muted">You can change the category if needed</small>
+                </div>
+
+                <!-- Dynamic Fields -->
+                <!-- General Items Fields -->
+                <div id="generalFields" class="dynamic-fields">
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">
+                      Item Name * 
+                      <i class="bi bi-pencil-square text-muted" title="Editable"></i>
+                    </label>
+                    <input type="text" name="name" class="form-control form-input" 
+                           id="itemName" placeholder="e.g., Black Backpack" required>
+                    <small class="text-muted">AI suggestion - feel free to edit</small>
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">
+                      Color 
+                      <i class="bi bi-pencil-square text-muted" title="Editable"></i>
+                    </label>
+                    <input type="text" name="color" class="form-control form-input" 
+                           id="itemColor" placeholder="e.g., Black, Red, Blue">
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">
+                      Description * 
+                      <i class="bi bi-pencil-square text-muted" title="Editable"></i>
+                    </label>
+                    <textarea name="description" class="form-control form-input" 
+                              id="itemDescription" rows="4" 
+                              placeholder="Describe the item in detail..." required></textarea>
+                    <small class="text-muted">AI-generated description - you can modify it</small>
+                  </div>
+                </div>
+
+                <!-- Electronics Fields -->
+                <div id="electronicsFields" class="dynamic-fields" style="display: none;">
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Device Name *</label>
+                    <input type="text" name="device_name" class="form-control form-input" 
+                           id="deviceName" placeholder="e.g., iPhone 13">
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Brand/Model *</label>
+                    <input type="text" name="brand" class="form-control form-input" 
+                           id="deviceBrand" placeholder="e.g., Apple iPhone 13 Pro">
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Color</label>
+                    <input type="text" name="electronics_color" class="form-control form-input" 
+                           id="deviceColor" placeholder="Device color">
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">IMEI/Serial (Last 4 digits)</label>
+                    <input type="text" name="serial_number" class="form-control form-input" 
+                           id="serialNumber" maxlength="4" placeholder="Last 4 digits only">
+                  </div>
+                  
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Description</label>
+                    <textarea name="electronics_description" class="form-control form-input" 
+                              id="electronicsDescription" rows="4"></textarea>
+                  </div>
+                </div>
+
+                <!-- ID Documents Fields -->
+                <div id="idFields" class="dynamic-fields" style="display: none;">
+                  <div class="alert privacy-alert">
+                    <i class="bi bi-shield-check me-2"></i>
+                    <strong>Privacy Protected:</strong> Full ID details are stored securely. 
+                    Only initials and last 4 digits are shown publicly.
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Document Type *</label>
+                    <select name="document_type" class="form-select form-input" id="documentType">
+                      <option value="">Select Type</option>
+                      <option value="id">National ID Card</option>
+                      <option value="passport">Passport</option>
+                      <option value="license">Driver's License</option>
+                      <option value="student">Student ID</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+
+                  <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Auto-filled by AI:</strong> These fields were extracted from the ID image. 
+                    Verify accuracy before submitting.
+                  </div>
+
+                  <div class="row">
+                    <div class="col-6 mb-3">
+                      <label class="form-label form-label-bold">First Initial (Public) *</label>
+                      <input type="text" name="first_initial_display" class="form-control form-input" 
+                             id="firstInitial" maxlength="2" placeholder="J." readonly>
+                      <small class="text-muted">Auto-extracted - this will be shown publicly</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label form-label-bold">Last Initial (Public) *</label>
+                      <input type="text" name="last_initial_display" class="form-control form-input" 
+                             id="lastInitial" maxlength="2" placeholder="D." readonly>
+                      <small class="text-muted">Auto-extracted - this will be shown publicly</small>
+                    </div>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">ID Last 4 Digits (Public) *</label>
+                    <input type="text" name="id_number_last4" class="form-control form-input" 
+                           id="idLast4" maxlength="4" placeholder="1234" readonly>
+                    <small class="text-muted">Auto-extracted - only last 4 digits shown publicly</small>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Additional Notes</label>
+                    <textarea name="special_marks" class="form-control form-input" 
+                              id="idNotes" rows="3" 
+                              placeholder="Any other identifying features (no sensitive info)..."></textarea>
+                  </div>
+
+                  <div class="alert alert-warning">
+                    <i class="bi bi-lock-fill me-2"></i>
+                    <strong>Full Name & ID Number:</strong> Stored securely and only accessible 
+                    during verification. Never shown publicly.
+                  </div>
+                </div>
+
+                <!-- Location & Date -->
+                <div class="mb-3">
+                  <label class="form-label form-label-bold">Where Was It Found? *</label>
+                  <input type="text" name="location" class="form-control form-input" 
+                         id="itemLocation" placeholder="e.g., Central Park, Near Coffee Shop" required>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label form-label-bold">Date Found *</label>
+                  <input type="date" name="date_lost_found" class="form-control form-input" 
+                         id="dateFound" required>
+                </div>
+
+                <!-- Contact Method -->
+                <div class="mb-4">
+                  <label class="form-label form-label-bold">Your Contact Method *</label>
+                  <select name="contact_method" class="form-select form-input" required>
+                    <option value="email">Email Only</option>
+                    <option value="phone">Phone Only</option>
+                    <option value="both">Both Email & Phone</option>
+                  </select>
+                </div>
+
+                <!-- Submit -->
+                <div class="d-grid gap-2">
+                  <button type="submit" class="btn btn-lg postlost-btn-submit" id="submitBtn">
+                    <i class="bi bi-check-circle me-2"></i>Post Found Item
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Preview Card -->
+          <div class="preview-card" id="previewCard" style="display: none;">
+            <div class="card post-item-card">
+              <h3 class="preview-title">
+                <i class="bi bi-eye me-2"></i>Preview
+              </h3>
+              <div id="previewContent"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+const csrftoken = getCookie('csrftoken');
+
+// Global variable to store uploaded file
+let uploadedFile = null;
+
+// Image upload handler with AI analysis
+document.getElementById('imageUpload').addEventListener('change', async function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    uploadedFile = file;
+    
+    // Show preview
+    const container = document.getElementById('imagePreviewContainer');
+    container.innerHTML = '';
+    
+    const reader = new FileReader();
+    reader.onload = function(event) {
+        const preview = document.createElement('div');
+        preview.className = 'image-preview';
+        preview.innerHTML = `
+            <img src="${event.target.result}" alt="Preview">
+            <div class="preview-overlay">
+                <span class="badge bg-success">Analyzing...</span>
+            </div>
+        `;
+        container.appendChild(preview);
+    };
+    reader.readAsDataURL(file);
+    
+    // Show analyzing status
+    const statusEl = document.getElementById('aiStatus');
+    statusEl.innerHTML = `
+        <div class="alert alert-info">
+            <div class="d-flex align-items-center">
+                <div class="spinner-border spinner-border-sm me-2" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <strong>AI is analyzing the image...</strong>
+            </div>
+            <div class="progress mt-2" style="height: 5px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                     role="progressbar" style="width: 100%"></div>
+            </div>
+        </div>
+    `;
+    
+    // Prepare form data
+    const formData = new FormData();
+    formData.append('image', file);
+    
+    try {
+        // Send to backend for AI analysis
+        const response = await fetch('/analyze-image/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken
+            },
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Update status
+            statusEl.innerHTML = `
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle-fill me-2"></i>
+                    <strong>Analysis Complete!</strong> Review and edit the auto-filled information below.
+                </div>
+            `;
+            
+            // Show AI detected badge
+            document.getElementById('aiDetectedBadge').style.display = 'inline-block';
+            
+            // Auto-fill form fields
+            populateFormFields(data);
+            
+            // Copy file to hidden inputs for form submission
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            document.getElementById('image1Input').files = dt.files;
+            
+        } else {
+            throw new Error(data.error || 'Analysis failed');
+        }
+        
+    } catch (error) {
+        console.error('Error:', error);
+        statusEl.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <strong>Analysis failed.</strong> Please fill in the details manually.
+            </div>
+        `;
+    }
+});
+
+// Populate form fields with AI results
+function populateFormFields(data) {
+    // Set category
+    if (data.category_id) {
+        document.getElementById('itemCategory').value = data.category_id;
+        // Trigger change event to show correct fields
+        document.getElementById('itemCategory').dispatchEvent(new Event('change'));
+    }
+    
+    // Common fields
+    if (data.item_name) {
+        document.getElementById('itemName').value = data.item_name;
+        // Also set for electronics
+        const deviceName = document.getElementById('deviceName');
+        if (deviceName) deviceName.value = data.item_name;
+    }
+    
+    if (data.color) {
+        document.getElementById('itemColor').value = data.color;
+        const deviceColor = document.getElementById('deviceColor');
+        if (deviceColor) deviceColor.value = data.color;
+    }
+    
+    if (data.description) {
+        document.getElementById('itemDescription').value = data.description;
+        const elecDesc = document.getElementById('electronicsDescription');
+        if (elecDesc) elecDesc.value = data.description;
+    }
+    
+    // Electronics specific
+    if (data.brand) {
+        const brandField = document.getElementById('deviceBrand');
+        if (brandField) brandField.value = data.brand;
+    }
+    
+    // ID Document specific
+    if (data.is_id_document) {
+        // Set document type
+        if (data.document_type) {
+            document.getElementById('documentType').value = data.document_type;
+        }
+        
+        // Set public fields (initials and last 4)
+        if (data.first_initial) {
+            document.getElementById('firstInitial').value = data.first_initial;
+            document.getElementById('first_initial_hidden').value = data.first_initial;
+        }
+        
+        if (data.last_initial) {
+            document.getElementById('lastInitial').value = data.last_initial;
+            document.getElementById('last_initial_hidden').value = data.last_initial;
+        }
+        
+        if (data.id_last4) {
+            document.getElementById('idLast4').value = data.id_last4;
+        }
+        
+        // Set hidden fields (full data)
+        if (data.full_name) {
+            document.getElementById('full_name').value = data.full_name;
+        }
+        
+        if (data.full_id_number) {
+            document.getElementById('full_id_number').value = data.full_id_number;
+        }
+        
+        if (data.date_of_birth) {
+            document.getElementById('date_of_birth').value = data.date_of_birth;
+        }
+    }
+    
+    // Show preview
+    updatePreview();
+}
+
+// Update preview
+function updatePreview() {
+    const previewCard = document.getElementById('previewCard');
+    const previewContent = document.getElementById('previewContent');
+    
+    const name = document.getElementById('itemName').value || 'Item Name';
+    const category = document.getElementById('itemCategory').options[document.getElementById('itemCategory').selectedIndex].text || 'Category';
+    const description = document.getElementById('itemDescription').value || 'Description';
+    
+    previewContent.innerHTML = `
+        <div class="item-card">
+            <div class="item-card-body">
+                <span class="item-category">${category}</span>
+                <h4 class="item-title">${name}</h4>
+                <p class="item-description">${description}</p>
+            </div>
+        </div>
+    `;
+    
+    previewCard.style.display = 'block';
+}
+
+// Form field listeners for preview update
+document.addEventListener('DOMContentLoaded', function() {
+    const formInputs = ['itemName', 'itemCategory', 'itemDescription'];
+    formInputs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('input', updatePreview);
+            el.addEventListener('change', updatePreview);
+        }
+    });
+});
+</script>
+
+{% endblock %}

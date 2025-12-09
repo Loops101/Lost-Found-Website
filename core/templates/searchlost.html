@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Search Lost & Found - ReClaim{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/searchlost.css' %}">
+{% endblock %}
+
+{% block content %}
+<main class="main">
+  <!-- Search Header -->
+  <div class="search-header">
+    <div class="container">
+      <h1 style="color: var(--heading-color); font-weight: 700; text-align: center; margin-bottom: 30px;">
+        Search Lost & Found Items
+      </h1>
+
+      <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+          <div class="search-container position-relative">
+            <form class="d-flex align-items-center" method="get">
+              <i class="bi bi-search"></i>
+              <input class="form-control search-input" type="search" name="search" 
+                     placeholder="Search anything..." value="{{ filters.search }}" aria-label="Search">
+              <button class="btn btn-search" type="submit">Search</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <section class="section" style="padding-top: 0;">
+    <div class="container">
+      <div class="row">
+        <!-- Filters Sidebar -->
+        <div class="col-lg-3">
+          <div class="filter-sidebar">
+            <h4 style="color: var(--heading-color); font-weight: 700; margin-bottom: 25px;">
+              <i class="bi bi-funnel me-2"></i>Filters
+            </h4>
+
+            <form method="get" id="filterForm">
+              <!-- Category Filter -->
+              <div class="filter-group">
+                <h5>Category</h5>
+                <select class="form-select" name="category" onchange="document.getElementById('filterForm').submit()">
+                  <option value="">All Categories</option>
+                  {% for category in categories %}
+                    <option value="{{ category.id }}" {% if filters.category == category.id|stringformat:"s" %}selected{% endif %}>
+                      {{ category.name }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <!-- Location Filter -->
+              <div class="filter-group">
+                <h5>Location</h5>
+                <input type="text" class="form-control" name="location" 
+                       placeholder="Enter location" value="{{ filters.location }}">
+              </div>
+
+              <!-- Date Range -->
+              <div class="filter-group">
+                <h5>Date Found/Lost</h5>
+                <input type="date" class="form-control mb-2" name="date_from" 
+                       value="{{ filters.date_from }}">
+              </div>
+
+              <!-- Color -->
+              <div class="filter-group">
+                <h5>Color</h5>
+                <input type="text" class="form-control" name="color" 
+                       placeholder="e.g., Black, Blue" value="{{ filters.color }}">
+              </div>
+
+              <!-- Keep search query -->
+              <input type="hidden" name="search" value="{{ filters.search }}">
+
+              <!-- Apply Filters Button -->
+              <button type="submit" class="btn w-100 mt-3" 
+                      style="background: var(--accent-color); color: var(--contrast-color); border: none; border-radius: 8px; padding: 12px; font-weight: 600;">
+                Apply Filters
+              </button>
+
+              <!-- Clear Filters -->
+              {% if filters.category or filters.location or filters.date_from or filters.color or filters.search %}
+              <a href="{% url 'searchlost' %}" class="btn w-100 mt-2" 
+                 style="background: transparent; color: var(--accent-color); border: 1px solid var(--accent-color); border-radius: 8px; padding: 12px; font-weight: 600; text-decoration: none; display: block; text-align: center;">
+                Clear Filters
+              </a>
+              {% endif %}
+            </form>
+          </div>
+        </div>
+
+        <!-- Results Grid -->
+        <div class="col-lg-9">
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 style="color: var(--heading-color); margin: 0;">{{ total_items }} Items Found</h5>
+            <form method="get" class="d-inline">
+              <!-- Keep all current filters -->
+              <input type="hidden" name="category" value="{{ filters.category }}">
+              <input type="hidden" name="location" value="{{ filters.location }}">
+              <input type="hidden" name="date_from" value="{{ filters.date_from }}">
+              <input type="hidden" name="color" value="{{ filters.color }}">
+              <input type="hidden" name="search" value="{{ filters.search }}">
+              
+              <select class="form-select" name="sort" onchange="this.form.submit()" 
+                      style="width: auto; background: var(--surface-color); color: var(--default-color); border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%); border-radius: 8px; padding: 8px 15px;">
+                <option value="-report_date" {% if filters.sort == "-report_date" %}selected{% endif %}>Most Recent</option>
+                <option value="report_date" {% if filters.sort == "report_date" %}selected{% endif %}>Oldest First</option>
+                <option value="name" {% if filters.sort == "name" %}selected{% endif %}>Name (A-Z)</option>
+              </select>
+            </form>
+          </div>
+
+          <div class="row g-4">
+            {% for item in items %}
+            <div class="col-md-6 col-xl-4">
+              <div class="item-card" 
+                   data-id="{{ item.id }}"
+                   data-ticket="{{ item.ticket_number }}"
+                   data-name="{{ item.name }}"
+                   data-category="{{ item.category.name }}"
+                   data-location="{{ item.location }}"
+                   data-date="{{ item.date_lost_found|date:'M d, Y' }}"
+                   data-description="{{ item.description }}"
+                   data-color="{{ item.color|default:'' }}"
+                   data-brand="{{ item.brand|default:'' }}"
+                   data-finder="{{ item.reporter.username }}"
+                   data-finder-email="{{ item.reporter.email }}"
+                   data-finder-phone="{{ item.reporter.phone_number|default:'' }}"
+                   data-contact-method="{{ item.contact_method }}"
+                   data-image="{% if item.image1 %}{{ item.image1.url }}{% endif %}"
+                   data-doctype="{{ item.document_type|default:'' }}"
+                   data-name-initials="{{ item.full_name_initial|default:'' }}"
+                   data-id-last4="{{ item.id_number_last4|default:'' }}"
+                   data-notes="{{ item.special_marks|default:'' }}">
+                
+                {% if item.category.name == "ID Documents" %}
+                <div class="id-card-overlay">
+                  {% if item.image1 %}
+                    <img src="{{ item.image1.url }}" alt="{{ item.name }}" class="item-card-image blurred">
+                  {% else %}
+                    <img src="https://images.unsplash.com/photo-1571715268998-d6e79bed5fc9?w=500" alt="{{ item.name }}" class="item-card-image blurred">
+                  {% endif %}
+                </div>
+                {% else %}
+                  {% if item.image1 %}
+                    <img src="{{ item.image1.url }}" alt="{{ item.name }}" class="item-card-image">
+                  {% else %}
+                    <img src="https://images.unsplash.com/photo-1584985429926-08867327d3a6?w=500" alt="{{ item.name }}" class="item-card-image">
+                  {% endif %}
+                {% endif %}
+                
+                <div class="item-card-body">
+                  <span class="item-category">{{ item.category.name }}</span>
+                  <h4 class="item-title">{{ item.name }}</h4>
+                  <div class="item-meta">
+                    <span><i class="bi bi-geo-alt-fill"></i>{{ item.location }}</span>
+                    <span><i class="bi bi-calendar-fill"></i>{{ item.date_lost_found|date:"M d, Y" }}</span>
+                  </div>
+                  <p class="item-description">{{ item.description|truncatewords:20 }}</p>
+                  <div class="item-actions">
+                    {% if user.is_authenticated %}
+                      <button class="btn-claim" onclick="openClaimModalFromCard(this)">This is Mine</button>
+                    {% else %}
+                      <a href="{% url 'auth' %}" class="btn-claim">Login to Claim</a>
+                    {% endif %}
+                    <button class="btn-details" onclick="viewDetailsFromCard(this)">View Details</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+              <div class="text-center py-5">
+                <i class="bi bi-inbox" style="font-size: 4rem; color: var(--accent-color); opacity: 0.5;"></i>
+                <h4 style="color: var(--heading-color); margin-top: 20px;">No items found</h4>
+                <p style="color: color-mix(in srgb, var(--default-color), transparent 30%);">
+                  Try adjusting your filters or 
+                  <a href="{% url 'postlost' %}" style="color: var(--accent-color);">post a found item</a>
+                </p>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <!-- Pagination -->
+          {% if page_obj.has_other_pages %}
+          <nav class="mt-5">
+            <ul class="pagination justify-content-center" style="gap: 10px;">
+              {% if page_obj.has_previous %}
+                <li class="page-item">
+                  <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if filters.category %}&category={{ filters.category }}{% endif %}{% if filters.location %}&location={{ filters.location }}{% endif %}{% if filters.date_from %}&date_from={{ filters.date_from }}{% endif %}{% if filters.color %}&color={{ filters.color }}{% endif %}{% if filters.search %}&search={{ filters.search }}{% endif %}{% if filters.sort %}&sort={{ filters.sort }}{% endif %}" 
+                     style="background: var(--surface-color); color: var(--default-color); border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%); border-radius: 8px;">
+                    Previous
+                  </a>
+                </li>
+              {% endif %}
+
+              {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                  <li class="page-item active">
+                    <span class="page-link" style="background: var(--accent-color); color: var(--contrast-color); border: none; border-radius: 8px;">
+                      {{ num }}
+                    </span>
+                  </li>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                  <li class="page-item">
+                    <a class="page-link" href="?page={{ num }}{% if filters.category %}&category={{ filters.category }}{% endif %}{% if filters.location %}&location={{ filters.location }}{% endif %}{% if filters.date_from %}&date_from={{ filters.date_from }}{% endif %}{% if filters.color %}&color={{ filters.color }}{% endif %}{% if filters.search %}&search={{ filters.search }}{% endif %}{% if filters.sort %}&sort={{ filters.sort }}{% endif %}" 
+                       style="background: var(--surface-color); color: var(--default-color); border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%); border-radius: 8px;">
+                      {{ num }}
+                    </a>
+                  </li>
+                {% endif %}
+              {% endfor %}
+
+              {% if page_obj.has_next %}
+                <li class="page-item">
+                  <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if filters.category %}&category={{ filters.category }}{% endif %}{% if filters.location %}&location={{ filters.location }}{% endif %}{% if filters.date_from %}&date_from={{ filters.date_from }}{% endif %}{% if filters.color %}&color={{ filters.color }}{% endif %}{% if filters.search %}&search={{ filters.search }}{% endif %}{% if filters.sort %}&sort={{ filters.sort }}{% endif %}" 
+                     style="background: var(--surface-color); color: var(--default-color); border: 1px solid color-mix(in srgb, var(--default-color), transparent 80%); border-radius: 8px;">
+                    Next
+                  </a>
+                </li>
+              {% endif %}
+            </ul>
+          </nav>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Item Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content" style="background: var(--surface-color); border: 1px solid var(--accent-color); border-radius: 15px;">
+      <div class="modal-header" style="border-bottom: 1px solid color-mix(in srgb, var(--default-color), transparent 90%);">
+        <h5 class="modal-title" style="color: var(--heading-color); font-weight: 700;">
+          <i class="bi bi-info-circle me-2" style="color: var(--accent-color);"></i>Item Details
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding: 30px;">
+        <div class="row">
+          <div class="col-md-5">
+            <div id="imageContainer">
+              <img id="detailImage" src="" alt="Item" style="width: 100%; height: 300px; object-fit: cover; border-radius: 12px; margin-bottom: 20px;">
+            </div>
+            <span id="detailCategory" class="item-category" style="display: inline-block; width: 100%; text-align: center;"></span>
+          </div>
+          <div class="col-md-7">
+            <div id="detailContentWrapper">
+              <h3 id="detailTitle" style="color: var(--heading-color); font-weight: 700; margin-bottom: 20px;"></h3>
+              
+              <div class="detail-section" style="margin-bottom: 20px;">
+                <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+                  <i class="bi bi-calendar3 me-2"></i>Date & Location
+                </h6>
+                <p style="color: var(--default-color); margin-bottom: 5px;">
+                  <strong>Found:</strong> <span id="detailDate"></span>
+                </p>
+                <p style="color: var(--default-color); margin-bottom: 0;">
+                  <strong>Location:</strong> <span id="detailLocation"></span>
+                </p>
+              </div>
+
+              <div class="detail-section" id="generalDetails" style="margin-bottom: 20px;">
+                <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+                  <i class="bi bi-box me-2"></i>Item Information
+                </h6>
+                <p style="color: var(--default-color); margin-bottom: 5px;">
+                  <strong>Color:</strong> <span id="detailColor"></span>
+                </p>
+                <p style="color: var(--default-color); margin-bottom: 0;">
+                  <strong>Description:</strong> <span id="detailDescription"></span>
+                </p>
+              </div>
+
+              <div class="detail-section" id="idDetails" style="margin-bottom: 20px; display: none;">
+                <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+                  <i class="bi bi-shield-check me-2"></i>Document Information
+                </h6>
+                <div class="alert" style="background: color-mix(in srgb, var(--accent-color), transparent 90%); border: 1px solid var(--accent-color); border-radius: 12px; color: var(--default-color); margin-bottom: 15px;">
+                  <i class="bi bi-info-circle me-2"></i>
+                  <small><strong>Privacy Protected:</strong> Verify your identity to view full details.</small>
+                </div>
+                <p style="color: var(--default-color); margin-bottom: 5px;">
+                  <strong>Document Type:</strong> <span id="detailDocType"></span>
+                </p>
+                <p style="color: var(--default-color); margin-bottom: 5px;">
+                  <strong>Name:</strong> <span id="detailName"></span>
+                </p>
+                <p style="color: var(--default-color); margin-bottom: 5px;">
+                  <strong>ID Number:</strong> <span id="detailIdNumber"></span>
+                </p>
+                <p style="color: var(--default-color); margin-bottom: 0;">
+                  <strong>Notes:</strong> <span id="detailIdNotes"></span>
+                </p>
+              </div>
+
+              <div class="detail-section" style="margin-bottom: 20px;">
+                <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+                  <i class="bi bi-person-circle me-2"></i>Found By
+                </h6>
+                <p style="color: var(--default-color); margin-bottom: 0;">
+                  <strong>Posted by:</strong> <span id="detailFinder"></span>
+                </p>
+              </div>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button class="btn btn-claim" onclick="closeDetailsAndOpenClaim()" style="width: 100%;">
+                <i class="bi bi-check-circle me-2"></i>This is My Item
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Claim Modal -->
+<div class="modal fade" id="claimModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background: var(--surface-color); border: 1px solid var(--accent-color); border-radius: 15px;">
+      <div class="modal-header" style="border-bottom: 1px solid color-mix(in srgb, var(--default-color), transparent 90%);">
+        <h5 class="modal-title" style="color: var(--heading-color); font-weight: 700;">
+          <i class="bi bi-check-circle me-2" style="color: var(--accent-color);"></i>Confirm Item Found
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding: 30px;">
+        <p style="color: var(--default-color); margin-bottom: 25px;">Claiming: <strong id="claimItemName"></strong></p>
+        <p style="color: var(--default-color); margin-bottom: 25px;">How would you like to connect with the person who found this item?</p>
+        
+        <div class="d-grid gap-3">
+          <button class="btn" onclick="openMessaging()" style="background: var(--accent-color); color: var(--contrast-color); border: none; border-radius: 12px; padding: 15px; font-weight: 600;">
+            <i class="bi bi-chat-dots me-2"></i>Start Chat With Finder
+          </button>
+          <button class="btn" onclick="showContactInfo()" style="background: transparent; color: var(--accent-color); border: 2px solid var(--accent-color); border-radius: 12px; padding: 15px; font-weight: 600;">
+            <i class="bi bi-telephone me-2"></i>Show Finder Contact
+          </button>
+        </div>
+
+        <div class="alert mt-4" style="background: color-mix(in srgb, var(--accent-color), transparent 95%); border: 1px solid var(--accent-color); border-radius: 12px; color: var(--default-color);">
+          <i class="bi bi-info-circle me-2"></i>
+          <small>You'll need to verify ownership details before collecting the item.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Contact Info Modal -->
+<div class="modal fade" id="contactModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background: var(--surface-color); border: 1px solid var(--accent-color); border-radius: 15px;">
+      <div class="modal-header" style="border-bottom: 1px solid color-mix(in srgb, var(--default-color), transparent 90%);">
+        <h5 class="modal-title" style="color: var(--heading-color); font-weight: 700;">
+          <i class="bi bi-person-circle me-2" style="color: var(--accent-color);"></i>Finder Contact Information
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding: 30px;">
+        <div class="contact-info-display">
+          <div class="mb-4">
+            <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 15px;">
+              <i class="bi bi-person-fill me-2"></i>Finder Details
+            </h6>
+            <p style="color: var(--default-color); margin-bottom: 10px;">
+              <strong>Name:</strong> <span id="contactFinderName"></span>
+            </p>
+          </div>
+          
+          <div id="emailSection" style="display: none;" class="mb-3">
+            <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+              <i class="bi bi-envelope-fill me-2"></i>Email
+            </h6>
+            <p style="color: var(--default-color); margin-bottom: 0;">
+              <a href="#" id="contactEmail" style="color: var(--accent-color); text-decoration: none;"></a>
+            </p>
+          </div>
+
+          <div id="phoneSection" style="display: none;" class="mb-3">
+            <h6 style="color: var(--accent-color); font-weight: 600; margin-bottom: 10px;">
+              <i class="bi bi-telephone-fill me-2"></i>Phone
+            </h6>
+            <p style="color: var(--default-color); margin-bottom: 0;">
+              <a href="#" id="contactPhone" style="color: var(--accent-color); text-decoration: none;"></a>
+            </p>
+          </div>
+        </div>
+
+        <div class="alert mt-4" style="background: color-mix(in srgb, var(--accent-color), transparent 95%); border: 1px solid var(--accent-color); border-radius: 12px; color: var(--default-color);">
+          <i class="bi bi-shield-check me-2"></i>
+          <small>Please be respectful when contacting. Arrange a safe public location for item collection.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chat Widget -->
+<div class="chat-widget" id="chatWidget">
+  <div class="chat-header">
+    <div>
+      <h5>Chat with Finder</h5>
+      <small style="opacity: 0.8;" id="chatFinderName"></small>
+    </div>
+    <button class="chat-close" onclick="closeChat()">×</button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-message">
+      <div class="chat-message-content">
+        <p style="margin: 0;">Hi! I found your item. When can you pick it up?</p>
+        <small style="opacity: 0.7; font-size: 11px;">10:30 AM</small>
+      </div>
+    </div>
+  </div>
+  <div class="chat-input">
+    <input type="text" placeholder="Type a message..." id="chatInput">
+    <button onclick="sendMessage()"><i class="bi bi-send-fill"></i></button>
+  </div>
+</div>
+
+{% block extra_js %}
+<script src="{% static 'js/searchlost.js' %}"></script>
+{% endblock %}
+
+{% endblock %}

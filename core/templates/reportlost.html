@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% load static %}
+{% load widget_tweaks %}
+
+{% block title %}Report Lost Item - ReClaim{% endblock %}
+
+{% block content %}
+<main class="main">
+  <section class="page-title">
+    <div class="container">
+      <h1>Report Lost Item</h1>
+      <nav>
+        <ol class="breadcrumbs">
+          <li><a href="{% url 'index' %}">Home</a></li>
+          <li>Report Lost Item</li>
+        </ol>
+      </nav>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <div class="card post-item-card">
+            <div class="card-body">
+              <div class="text-center mb-4 post-item-header">
+                <h2>I Lost Something</h2>
+                <p>Help us help you get it back. Fill in as many details as you remember.</p>
+              </div>
+
+              <!-- Image Upload -->
+              <div class="mb-4">
+                <label class="form-label form-label-bold">Upload Photos of Your Item (Optional but very helpful)</label>
+                <p class="form-text">Clear photos = faster recovery. Our AI can also read ID cards.</p>
+                <div class="file-upload-wrapper">
+                  <input type="file" id="imageUpload" accept="image/*" multiple>
+                  <label for="imageUpload" class="file-upload-label">
+                    Upload Photos
+                    <span>Click to upload or drag and drop</span>
+                  </label>
+                </div>
+                <div class="image-preview-container" id="imagePreviewContainer"></div>
+                <div id="ocrStatus" class="mt-2"></div>
+              </div>
+
+              <!-- FORM -->
+              <form method="post" enctype="multipart/form-data" id="reportLostForm">
+                {% csrf_token %}
+
+                <!-- Hidden OCR fields (same as postlost) -->
+                <input type="hidden" name="full_name" id="full_name">
+                <input type="hidden" name="full_id_number" id="full_id_number">
+                <input type="hidden" name="date_of_birth" id="date_of_birth">
+
+                <!-- Category -->
+                <div class="mb-4">
+                  <label class="form-label form-label-bold">What Did You Lose? *</label>
+                  {{ form.category|add_class:"form-select form-input"|attr:"id:itemCategory" }}
+                </div>
+
+                <!-- Dynamic Fields (same structure as postlost) -->
+                <div id="generalFields">
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Item Name *</label>
+                    {{ form.name|add_class:"form-control form-input"|attr:"placeholder:e.g., Blue Wallet with KCB Card" }}
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Color</label>
+                    {{ form.color|add_class:"form-control form-input"|attr:"placeholder:e.g., Blue, Black, Red" }}
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Description *</label>
+                    {{ form.description|add_class:"form-control form-input"|attr:"rows:4"|attr:"placeholder:Any unique features? Brand? Contents?" }}
+                  </div>
+                </div>
+
+                <!-- ID Document Fields (same as postlost) -->
+                <div id="idFields" style="display:none;">
+                  <div class="alert privacy-alert">
+                    Privacy Protected: Only initials & last 4 digits shown publicly. Full info hidden.
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">Document Type *</label>
+                    {{ form.document_type|add_class:"form-select form-input" }}
+                  </div>
+                  <div class="row">
+                    <div class="col-6 mb-3">
+                      <label class="form-label form-label-bold">First Name (Initial Only) *</label>
+                      <input type="text" name="first_initial" class="form-control form-input" maxlength="2" placeholder="J.">
+                    </div>
+                    <div class="col-6 mb-3">
+                      <label class="form-label form-label-bold">Last Name (Initial Only) *</label>
+                      <input type="text" name="last_initial" class="form-control form-input" maxlength="2" placeholder="K.">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label form-label-bold">ID Number (Last 4 Digits Only) *</label>
+                    <input type="text" name="id_number_last4" class="form-control form-input" maxlength="4" placeholder="5678">
+                  </div>
+                </div>
+
+                <!-- Location & Date -->
+                <div class="mb-3">
+                  <label class="form-label form-label-bold">Where Did You Lose It? *</label>
+                  {{ form.location|add_class:"form-control form-input"|attr:"placeholder:e.g., Westlands, Sarit Centre, Matatu Stage" }}
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label form-label-bold">Date Lost *</label>
+                  {{ form.date_lost_found|add_class:"form-control form-input"|attr:"type:date" }}
+                </div>
+
+                <!-- Contact Method -->
+                <div class="mb-4">
+                  <label class="form-label form-label-bold">How Should We Contact You If Found? *</label>
+                  <select name="contact_method" class="form-select form-input" required>
+                    <option value="email">Email Only</option>
+                    <option value="phone">Phone Only</option>
+                    <option value="both">Both Email & Phone</option>
+                  </select>
+                </div>
+
+                <!-- Submit -->
+                <div class="d-grid">
+                  <button type="submit" class="btn btn-lg btn-danger">
+                    Report Lost Item
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Preview Card -->
+          <div class="preview-card mt-4" id="previewCard" style="display:none;">
+            <div class="card border-danger">
+              <div class="card-header bg-danger text-white text-center">
+                <h5 class="mb-0">Live Preview – Lost Item</h5>
+              </div>
+              <div class="card-body" id="previewContent"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Same OCR + Preview JS as postlost.html (just copy from there) -->
+<script>
+// Copy the entire <script> from your postlost.html here
+// It works 100% the same for reportlost
+// (including Gemini OCR when ID Documents selected)
+</script>
+{% endblock %}
